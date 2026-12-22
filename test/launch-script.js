@@ -8,7 +8,8 @@ async function check() {
     const session = {};
     const injections = [];
     const chrome = {
-        action: { onClicked: event }, runtime: { onMessage: event }, tabs: { onRemoved: event },
+        action: { onClicked: event }, runtime: { onMessage: event }, tabs: { onRemoved: event, onActivated: event },
+        windows: { onFocusChanged: event },
         webNavigation: { onCommitted: event, onDOMContentLoaded: event },
         storage: { session: {
             async get(key) { return { [key]: session[key] }; },

@@ -1,6 +1,6 @@
 {
     "name": "GuyStation Remote Extension",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "manifest_version": 3,
     "minimum_chrome_version": "135",
     "description": "Launch Browser items from your paired GuyStation and return to its menu with Home.",

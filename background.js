@@ -90,6 +90,7 @@ async function afterCommit(frame) {
 }
 
 chrome.webNavigation.onCommitted.addListener(frame => {
+    if (frame.frameId === 0 && escapeGesture && escapeGesture.tabId === frame.tabId) clearEscape();
     afterCommit(frame).catch(error => console.debug("GuyStation document unavailable.", error));
 }, webPages);
 
@@ -169,10 +170,74 @@ async function closePlayerTab(childId) {
     await chrome.tabs.remove(childId);
 }
 
+// A focused player overlay may close or change frames between two physical Escape presses.
+// One foreground tab can own the gesture. The worker stays awake for its 2.5-second hold.
+let escapeGesture = null;
+function clearEscape() {
+    if (escapeGesture) clearTimeout(escapeGesture.timer);
+    escapeGesture = null;
+}
+
+async function finishEscapeHold(gesture, documentId) {
+    const held = await chrome.tabs.sendMessage(gesture.tabId, { type: "isEscapeHeld" }, { documentId }).catch(() => false);
+    // If this frame lost focus or closed, a later trusted keyup can still confirm the duration.
+    if (held !== true || escapeGesture !== gesture || !gesture.down || gesture.documentId !== documentId) return;
+    clearEscape();
+    await returnToMenu(gesture.tabId);
+}
+
+async function playerEscape(request, sender) {
+    const { id: tabId, windowId, active } = sender.tab;
+    const { phase, at } = request;
+    if (!active || !sender.documentId || (sender.documentLifecycle && sender.documentLifecycle !== "active") || !Number.isFinite(at)) return;
+    const previous = escapeGesture && escapeGesture.tabId === tabId ? escapeGesture : null;
+    if (previous && at < previous.pressedAt && phase !== "fullscreenHold") return;
+    if (phase === "release" || phase === "cancel") {
+        if (previous) {
+            clearTimeout(previous.timer);
+            const completedHold = previous.down && phase === "release" && at - previous.pressedAt >= 2500;
+            previous.down = false;
+            if (completedHold) {
+                clearEscape();
+                return returnToMenu(tabId);
+            }
+        }
+        return;
+    }
+    if (phase === "press") {
+        if (previous && previous.tap && at - previous.pressedAt <= 500) {
+            clearEscape();
+            return returnToMenu(tabId);
+        }
+    } else if (phase === "continue") {
+        if (!previous || !previous.down) return;
+    } else if (phase !== "fullscreenHold") return;
+
+    // New frames can confirm the physical hold without starting its timer over.
+    const gesture = phase !== "press" && previous && previous.down ? previous : {
+        tabId, windowId, pressedAt: at, tap: phase === "press", down: true
+    };
+    clearEscape();
+    escapeGesture = gesture;
+    gesture.documentId = sender.documentId;
+    const remaining = gesture.pressedAt + 2500 - (performance.timeOrigin + performance.now());
+    gesture.timer = setTimeout(() => {
+        finishEscapeHold(gesture, sender.documentId).catch(error => console.debug("GuyStation player unavailable.", error));
+    }, Math.max(0, Math.min(2500, remaining)));
+}
+
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+    if (escapeGesture && escapeGesture.windowId === windowId && escapeGesture.tabId !== tabId) clearEscape();
+});
+chrome.windows.onFocusChanged.addListener(windowId => {
+    if (escapeGesture && escapeGesture.windowId !== windowId) clearEscape();
+});
+
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (sender.id !== chrome.runtime.id || !sender.tab) return;
     let operation;
     if (request.type === "isGuyStationPlayer") operation = playerOwner(sender.tab.id).then(Boolean);
+    else if (request.type === "playerEscape") operation = playerEscape(request, sender);
     else if (request.type === "launch") operation = launch(request, sender);
     else if (request.type === "returnToGuyStation") operation = returnToMenu(sender.tab.id);
     else return;
@@ -184,5 +249,6 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
+    if (escapeGesture && escapeGesture.tabId === tabId) clearEscape();
     chrome.storage.session.remove(["launch:" + tabId, "script:" + tabId]);
 });

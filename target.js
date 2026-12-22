@@ -9,6 +9,7 @@
     let sampleHeldButtons = true;
     let fullscreenExitAt = null;
     let isPlayer = false;
+    let escapeHeld = false;
 
     function focused() {
         return !document.hidden && document.hasFocus();
@@ -26,7 +27,7 @@
     function returnToMenu() {
         const now = performance.now();
         if (!focused() || now < ignoreUntil) return;
-        // A controller mapper may also generate Escape for this same press.
+        // Multiple controllers can request the same return.
         ignoreUntil = now + doubleTapTime;
         for (const input of inputs.values()) {
             clearTimeout(input.timer);
@@ -35,7 +36,7 @@
         if (chrome.runtime.id) chrome.runtime.sendMessage({type: "returnToGuyStation"}).catch(() => {});
     }
 
-    function update(source, down, baseline = false, heldSince = null) {
+    function update(source, down, baseline = false) {
         const previous = inputs.get(source);
         if (Boolean(previous && previous.down) === down) return;
         if (!down) {
@@ -48,14 +49,14 @@
         const input = {down: true, pressedAt: null, timer: 0};
         inputs.set(source, input);
         if (baseline || now < ignoreUntil) return;
-        input.pressedAt = heldSince === null ? now : heldSince;
-        if (heldSince === null && previous && previous.pressedAt !== null && now - previous.pressedAt <= doubleTapTime) {
+        input.pressedAt = now;
+        if (previous && previous.pressedAt !== null && now - previous.pressedAt <= doubleTapTime) {
             returnToMenu();
             return;
         }
         input.timer = setTimeout(() => {
-            if (source === "Escape" || homeDown(gamepads()[source])) returnToMenu();
-        }, Math.max(0, input.pressedAt + holdTime - now));
+            if (homeDown(gamepads()[source])) returnToMenu();
+        }, holdTime);
     }
 
     function reset() {
@@ -63,27 +64,38 @@
         inputs.clear();
         sampleHeldButtons = true;
         fullscreenExitAt = null;
+        escapeHeld = false;
+    }
+
+    function sendEscape(phase, time) {
+        if (chrome.runtime.id) chrome.runtime.sendMessage({
+            type: "playerEscape", phase, at: performance.timeOrigin + time
+        }).catch(() => {});
     }
 
     // Register at document_start before a player can install its own capture handler.
     function onKeyDown(event) {
         if (!isPlayer || !event.isTrusted || event.key !== "Escape" || !focused()) return;
+        const now = performance.now();
         if (!event.repeat) {
-            // A fresh keydown proves the previous physical press ended, even if its keyup was lost.
-            update("Escape", false);
-            update("Escape", true);
+            sendEscape("press", event.timeStamp);
         }
         // Chrome may consume the original Escape that exits native fullscreen.
         // A trusted repeat confirms the key is still held. Exiting alone is never a tap.
-        else if (fullscreenExitAt !== null && performance.now() - fullscreenExitAt <= holdTime) {
-            update("Escape", true, false, fullscreenExitAt);
+        else if (fullscreenExitAt !== null && now - fullscreenExitAt <= holdTime) {
+            sendEscape("fullscreenHold", fullscreenExitAt);
+        } else if (!escapeHeld) {
+            // The original press may have landed in a frame whose overlay just closed.
+            sendEscape("continue", now);
         }
+        escapeHeld = true;
         fullscreenExitAt = null;
     }
     function onKeyUp(event) {
         if (isPlayer && event.isTrusted && event.key === "Escape") {
             fullscreenExitAt = null;
-            update("Escape", false);
+            escapeHeld = false;
+            sendEscape(focused() ? "release" : "cancel", event.timeStamp);
         }
     }
     addEventListener("keydown", onKeyDown, true);
@@ -96,6 +108,13 @@
         removeEventListener("keyup", onKeyUp, true);
         return;
     }
+    chrome.runtime.onMessage.addListener((message, sender, respond) => {
+        if (message.type === "isEscapeHeld" && sender.id === chrome.runtime.id) {
+            // Focus in a nested frame also makes its ancestor document report hasFocus().
+            const active = document.activeElement;
+            respond(escapeHeld && focused() && !(active && /^(IFRAME|FRAME)$/.test(active.tagName)));
+        }
+    });
     addEventListener("blur", reset);
     addEventListener("pagehide", reset);
     document.addEventListener("visibilitychange", reset);
