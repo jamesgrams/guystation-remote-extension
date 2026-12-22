@@ -1,34 +1,13 @@
 {
     "name": "GuyStation Remote Extension",
-    "version": "0.0.1",
-    "manifest_version": 2,
-    "description": "Enhancements to GuyStation for remote devices",
-    "homepage_url": "https://game103.net",
-    "background": {
-        "scripts": [
-            "background.js"
-        ],
-        "persistent": true
-    },
-    "browser_action": {
-        "default_title": "GuyStation Remote Extension"
-    },
-    "permissions": [
-        "*://*/*",
-        "tabs"
-    ],
-    "content_scripts": [
-        {
-            "matches": [
-                "*://*/*"
-            ],
-            "js": ["content.js"],
-            "run_at": "document_end"
-        }
-    ],
-    "icons": {
-        "16": "icon16.png",
-        "48": "icon32.png",
-        "138": "icon128.png"
-    }
+    "version": "0.1.0",
+    "manifest_version": 3,
+    "minimum_chrome_version": "135",
+    "description": "Launch Browser items from your paired GuyStation and return to its menu with Home.",
+    "homepage_url": "https://github.com/jamesgrams/guystation-remote-extension",
+    "background": { "service_worker": "background.js" },
+    "action": { "default_title": "Pair this GuyStation menu" },
+    "permissions": ["scripting", "storage", "userScripts", "webNavigation"],
+    "host_permissions": ["http://*/*", "https://*/*"],
+    "icons": { "16": "icon16.png", "32": "icon32.png", "128": "icon128.png" }
 }
