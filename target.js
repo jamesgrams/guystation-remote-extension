@@ -96,7 +96,6 @@
         removeEventListener("keyup", onKeyUp, true);
         return;
     }
-    if (typeof enableGuyStationIdleCursor === "function") enableGuyStationIdleCursor();
     addEventListener("blur", reset);
     addEventListener("pagehide", reset);
     document.addEventListener("visibilitychange", reset);

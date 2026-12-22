@@ -15,7 +15,7 @@ async function pairedOrigins() {
 
 async function installBridge(tabId, documentId) {
     const target = { tabId, documentIds: [documentId] };
-    await chrome.scripting.executeScript({ target, files: ["cursor.js", "content.js"], injectImmediately: true });
+    await chrome.scripting.executeScript({ target, files: ["content.js"], injectImmediately: true });
     await chrome.scripting.executeScript({ target, files: ["station.js"], world: "MAIN", injectImmediately: true });
     await chrome.action.setTitle({ tabId, title: "GuyStation Remote is paired with this menu" });
 }

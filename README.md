@@ -27,8 +27,6 @@ For later updates, run `git -C "$HOME/.local/share/guystation/remote-extension" 
 
 With **Remote Mode** enabled, launch a Browser item locally from the GuyStation menu. Hold the controller’s **Home** button for 2.5 seconds or tap it twice within half a second to close the player tab and bring the originating menu window forward. **Escape** supports the same gestures. The CD icon still opens a regular local tab. In the kiosk, **Ctrl+W** closes the active Browser tab.
 
-In fullscreen, the paired menu and its Remote Mode Browser players hide the mouse pointer after five seconds of inactivity. Moving the mouse shows it again.
-
 Controller Home works when Chromium exposes the pad with a standard mapping and the site allows gamepad input. If the controller maps Home to Escape, let Chromium receive the keystroke. A desktop shortcut bound to plain Escape takes precedence.
 
 If a streaming site itself enters native fullscreen, Chromium can consume the first Escape to leave fullscreen. Controller Home still works there. With Escape, hold it, or double-tap after leaving the site's fullscreen player.
