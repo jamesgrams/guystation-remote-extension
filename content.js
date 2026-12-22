@@ -1,6 +1,7 @@
 // Installed in the isolated world of a paired GuyStation menu.
 if (!globalThis.gsRemoteBridgeInstalled) {
     globalThis.gsRemoteBridgeInstalled = true;
+    enableGuyStationIdleCursor();
     window.addEventListener("gsExtensionRunScript", event => {
         const detail = event.detail;
         if (!detail || typeof detail.url !== "string") return;

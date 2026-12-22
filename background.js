@@ -15,7 +15,7 @@ async function pairedOrigins() {
 
 async function installBridge(tabId, documentId) {
     const target = { tabId, documentIds: [documentId] };
-    await chrome.scripting.executeScript({ target, files: ["content.js"], injectImmediately: true });
+    await chrome.scripting.executeScript({ target, files: ["cursor.js", "content.js"], injectImmediately: true });
     await chrome.scripting.executeScript({ target, files: ["station.js"], world: "MAIN", injectImmediately: true });
     await chrome.action.setTitle({ tabId, title: "GuyStation Remote is paired with this menu" });
 }
@@ -84,14 +84,6 @@ async function launch(request, sender) {
 }
 
 async function afterCommit(frame) {
-    const key = "launch:" + frame.tabId;
-    const records = await chrome.storage.session.get(key);
-    if (records[key]) {
-        await chrome.scripting.executeScript({
-            target: { tabId: frame.tabId, documentIds: [frame.documentId] },
-            files: ["target.js"], injectImmediately: true
-        });
-    }
     if (frame.frameId === 0 && (await pairedOrigins()).includes(webOrigin(frame.url))) {
         await installBridge(frame.tabId, frame.documentId);
     }
@@ -159,9 +151,13 @@ async function returnToMenu(childId) {
     }
 }
 
-async function closePlayerTab(childId) {
+async function playerOwner(childId) {
     const key = "launch:" + childId;
-    const owner = (await chrome.storage.session.get(key))[key];
+    return (await chrome.storage.session.get(key))[key];
+}
+
+async function closePlayerTab(childId) {
+    const owner = await playerOwner(childId);
     if (!owner) return;
     const child = await chrome.tabs.get(childId);
     if (!child.active || !(await chrome.windows.get(child.windowId)).focused) return;
@@ -176,10 +172,11 @@ async function closePlayerTab(childId) {
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (sender.id !== chrome.runtime.id || !sender.tab) return;
     let operation;
-    if (request.type === "launch") operation = launch(request, sender);
+    if (request.type === "isGuyStationPlayer") operation = playerOwner(sender.tab.id).then(Boolean);
+    else if (request.type === "launch") operation = launch(request, sender);
     else if (request.type === "returnToGuyStation") operation = returnToMenu(sender.tab.id);
     else return;
-    operation.then(() => respond(true), error => {
+    operation.then(result => respond(result !== false), error => {
         console.warn("GuyStation Remote:", error);
         respond(false);
     });

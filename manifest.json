@@ -1,11 +1,18 @@
 {
     "name": "GuyStation Remote Extension",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "manifest_version": 3,
     "minimum_chrome_version": "135",
     "description": "Launch Browser items from your paired GuyStation and return to its menu with Home.",
     "homepage_url": "https://github.com/jamesgrams/guystation-remote-extension",
     "background": { "service_worker": "background.js" },
+    "content_scripts": [{
+        "matches": ["http://*/*", "https://*/*"],
+        "js": ["cursor.js", "target.js"],
+        "all_frames": true,
+        "match_origin_as_fallback": true,
+        "run_at": "document_start"
+    }],
     "action": { "default_title": "Pair this GuyStation menu" },
     "permissions": ["scripting", "storage", "userScripts", "webNavigation"],
     "host_permissions": ["http://*/*", "https://*/*"],

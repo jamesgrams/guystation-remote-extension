@@ -1,5 +1,4 @@
-(() => {
-    // Chrome can inject again when a tracked tab finishes loading.
+(async () => {
     if (globalThis.guyStationReturnInstalled) return;
     globalThis.guyStationReturnInstalled = true;
 
@@ -9,6 +8,7 @@
     let ignoreUntil = 0;
     let sampleHeldButtons = true;
     let fullscreenExitAt = null;
+    let isPlayer = false;
 
     function focused() {
         return !document.hidden && document.hasFocus();
@@ -65,22 +65,38 @@
         fullscreenExitAt = null;
     }
 
-    addEventListener("keydown", event => {
-        if (!event.isTrusted || event.key !== "Escape" || !focused()) return;
-        if (!event.repeat) update("Escape", true);
+    // Register at document_start before a player can install its own capture handler.
+    function onKeyDown(event) {
+        if (!isPlayer || !event.isTrusted || event.key !== "Escape" || !focused()) return;
+        if (!event.repeat) {
+            // A fresh keydown proves the previous physical press ended, even if its keyup was lost.
+            update("Escape", false);
+            update("Escape", true);
+        }
         // Chrome may consume the original Escape that exits native fullscreen.
         // A trusted repeat confirms the key is still held. Exiting alone is never a tap.
         else if (fullscreenExitAt !== null && performance.now() - fullscreenExitAt <= holdTime) {
             update("Escape", true, false, fullscreenExitAt);
         }
         fullscreenExitAt = null;
-    }, true);
-    addEventListener("keyup", event => {
-        if (event.isTrusted && event.key === "Escape") {
+    }
+    function onKeyUp(event) {
+        if (isPlayer && event.isTrusted && event.key === "Escape") {
             fullscreenExitAt = null;
             update("Escape", false);
         }
-    }, true);
+    }
+    addEventListener("keydown", onKeyDown, true);
+    addEventListener("keyup", onKeyUp, true);
+    try {
+        isPlayer = await chrome.runtime.sendMessage({type: "isGuyStationPlayer"}) === true;
+    } catch {}
+    if (!isPlayer) {
+        removeEventListener("keydown", onKeyDown, true);
+        removeEventListener("keyup", onKeyUp, true);
+        return;
+    }
+    if (typeof enableGuyStationIdleCursor === "function") enableGuyStationIdleCursor();
     addEventListener("blur", reset);
     addEventListener("pagehide", reset);
     document.addEventListener("visibilitychange", reset);

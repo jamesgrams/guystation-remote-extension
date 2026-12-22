@@ -21,11 +21,13 @@ chromium --new-window chrome://extensions/
 
 Choose **Load unpacked** and select `~/.local/share/guystation/remote-extension`, then pair your menu as described above. If you already use a ZIP copy, disable its extension card before loading the clone.
 
-For later updates, run `git -C "$HOME/.local/share/guystation/remote-extension" pull --ff-only`, click **Reload** on the extension card, and reload the GuyStation menu.
+For later updates, run `git -C "$HOME/.local/share/guystation/remote-extension" pull --ff-only`, click **Reload** on the extension card, and reload the GuyStation menu. You can also pull over SSH as the Pi’s desktop user and restart Chromium or reboot the Pi. Open a fresh Browser item after updating.
 
 ## Controls
 
-With **Remote Mode** enabled, launch a Browser item locally from the GuyStation menu. Hold the controller’s **Home** button for 2.5 seconds or tap it twice within half a second to close the player tab and bring the originating menu window forward. **Escape** supports the same gestures. The CD icon still opens a regular local tab.
+With **Remote Mode** enabled, launch a Browser item locally from the GuyStation menu. Hold the controller’s **Home** button for 2.5 seconds or tap it twice within half a second to close the player tab and bring the originating menu window forward. **Escape** supports the same gestures. The CD icon still opens a regular local tab. In the kiosk, **Ctrl+W** closes the active Browser tab.
+
+In fullscreen, the paired menu and its Remote Mode Browser players hide the mouse pointer after five seconds of inactivity. Moving the mouse shows it again.
 
 Controller Home works when Chromium exposes the pad with a standard mapping and the site allows gamepad input. If the controller maps Home to Escape, let Chromium receive the keystroke. A desktop shortcut bound to plain Escape takes precedence.
 
